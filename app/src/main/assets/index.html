@@ -268,6 +268,12 @@
     </div>  
 
     <div>  
+      <label for="checkout-sale-date" class="block text-xs text-slate-400 mb-1">Fecha de la venta</label>
+      <input type="date" id="checkout-sale-date" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white">
+      <p class="text-[10px] text-slate-500 mt-1">Puedes elegir una fecha anterior para registrar ventas pendientes.</p>
+    </div>
+
+    <div>
       <label class="block text-xs text-slate-400 mb-1">Método de Pago</label>  
       <div class="grid grid-cols-3 gap-2">  
         <button onclick="setPaymentMethod('Efectivo')" id="pay-efectivo" class="pay-method-btn bg-indigo-600 text-white text-xs py-2 rounded-lg font-bold">Efectivo</button>  
@@ -575,7 +581,10 @@
       document.getElementById('checkout-customer-display').innerText = customerName;  
       document.getElementById('checkout-total-display').innerText = `$${total.toFixed(2)}`;  
       document.getElementById('cash-received').value = '';  
-      document.getElementById('cash-change').innerText = '$0.00';  
+      document.getElementById('cash-change').innerText = '$0.00';
+      const today = new Date();
+      document.getElementById('checkout-sale-date').value =
+        `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;  
         
       setPaymentMethod('Efectivo');  
       document.getElementById('modal-checkout').classList.remove('hidden');  
@@ -627,13 +636,19 @@
       });  
       saveProductsToStorage();  
   
-      const now = new Date();  
-      const dateFormatted = now.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });  
-  
-      const saleRecord = {  
-        id: Date.now().toString(),  
-        dateFormatted: dateFormatted,  
-        dateIso: `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,  
+      const selectedDate = document.getElementById('checkout-sale-date').value;
+      if (!selectedDate) {
+        alert('Selecciona la fecha de la venta.');
+        return;
+      }
+      const [saleYear, saleMonth, saleDay] = selectedDate.split('-').map(Number);
+      const saleDate = new Date(saleYear, saleMonth - 1, saleDay);
+      const dateFormatted = saleDate.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+
+      const saleRecord = {
+        id: Date.now().toString(),
+        dateFormatted: dateFormatted,
+        dateIso: selectedDate,
         customer: customer,  
         method: currentPaymentMethod,  
         items: [...cart],  
