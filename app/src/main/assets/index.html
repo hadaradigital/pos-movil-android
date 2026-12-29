@@ -82,8 +82,14 @@
     <!-- Cart View -->  
     <div id="sales-cart-panel" class="bg-slate-800 rounded-xl border border-slate-700 flex flex-col overflow-hidden shadow-xl">  
       <div class="bg-slate-750 px-3 py-2 border-b border-slate-700 flex justify-between items-center shrink-0">  
-        <span class="font-bold text-xs text-slate-200"><i class="fa-solid fa-cart-shopping mr-1"></i> Carrito</span>  
-        <button onclick="clearCart()" class="text-xs text-rose-400 hover:text-rose-300 font-medium">Vaciar</button>  
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="font-bold text-xs text-slate-200"><i class="fa-solid fa-cart-shopping mr-1"></i> Carrito</span>
+          <span id="cart-product-count" class="text-[10px] font-bold text-indigo-300 bg-indigo-600/20 border border-indigo-500/30 rounded-full px-1.5 py-0.5">0 prod.</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openDraftsModal()" class="text-[10px] text-indigo-300 hover:text-white font-semibold">Borradores <span id="draft-count">0</span></button>
+          <button onclick="clearCart()" class="text-xs text-rose-400 hover:text-rose-300 font-medium">Vaciar</button>
+        </div>  
       </div>  
 
       <!-- Customer Input -->  
@@ -106,13 +112,18 @@
           <span class="text-xs text-slate-400">Total a Cobrar</span>  
           <span id="cart-total" class="text-xl font-extrabold text-emerald-400">$0.00</span>  
         </div>  
-        <button onclick="openCheckoutModal()" class="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-2.5 rounded-xl shadow-lg transition flex justify-center items-center space-x-2 text-xs">  
+        <div class="grid grid-cols-2 gap-2">
+        <button onclick="saveCurrentDraft()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl text-xs flex justify-center items-center gap-1">
+          <i class="fa-regular fa-floppy-disk"></i><span>Guardar borrador</span>
+        </button>
+        <button onclick="openCheckoutModal()" class="bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-2.5 rounded-xl shadow-lg transition flex justify-center items-center space-x-2 text-xs">  
           <i class="fa-solid fa-money-bill-wave"></i>  
-          <span>Cobrar Venta</span>  
-        </button>  
-      </div>  
-    </div>  
-  </div>  
+          <span>Cobrar Venta</span>
+        </button>
+        </div>
+      </div>
+    </div>
+  </div>
 </section>  
 
 <!-- SECTION 2: PRODUCTOS -->  
@@ -251,7 +262,19 @@
   </div>  
 </div>
 
-  </div>    <!-- MODAL: COBRAR VENTA -->    <div id="modal-checkout" class="fixed inset-0 bg-black/75 hidden justify-center items-center p-3 z-50">  
+  </div>    <!-- MODAL: BORRADORES DE VENTA -->
+  <div id="modal-drafts" class="fixed inset-0 bg-black/75 hidden justify-center items-center p-3 z-50">
+    <div class="bg-slate-800 border border-slate-700 w-full max-w-sm rounded-2xl p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+        <h3 class="font-bold text-base">Borradores guardados</h3>
+        <button onclick="closeDraftsModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <p class="text-[10px] text-slate-400">Los borradores no se registran como ventas, no generan ticket y no afectan tus reportes.</p>
+      <div id="drafts-list" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: COBRAR VENTA -->    <div id="modal-checkout" class="fixed inset-0 bg-black/75 hidden justify-center items-center p-3 z-50">  
     <div class="bg-slate-800 border border-slate-700 w-full max-w-sm rounded-2xl p-4 space-y-4 shadow-2xl">  
       <div class="flex justify-between items-center border-b border-slate-700 pb-2">  
         <h3 class="font-bold text-base">Procesar Pago</h3>  
@@ -364,7 +387,8 @@
       { id: '3', name: 'Aguacate Hass', category: 'Verduras', unit: 'kg', price: 70.00 }  
     ];  
   
-    let sales = JSON.parse(localStorage.getItem('pos_sales')) || [];  
+    let sales = JSON.parse(localStorage.getItem('pos_sales')) || [];
+    let drafts = JSON.parse(localStorage.getItem('pos_drafts')) || [];  
     let customers = JSON.parse(localStorage.getItem('pos_customers')) || [];  
     function saveCustomersToStorage(){ localStorage.setItem('pos_customers', JSON.stringify(customers)); }  
     let cart = [];  
@@ -381,7 +405,8 @@
       saveProductsToStorage();  
       renderCategoriesBar();  
       renderProductsGrid();  
-      renderCart();  
+      renderCart();
+      renderDraftCount();
       renderInventory();  
       loadTicketConfigForm();  
         
@@ -556,9 +581,69 @@
       renderCartTotalOnly();  
     }  
   
-    function renderCartTotalOnly() {  
-      const total = cart.reduce((sum, item) => sum + (item.qty * item.price), 0);  
-      document.getElementById('cart-total').innerText = `$${total.toFixed(2)}`;  
+    function renderCartTotalOnly() {
+      const total = cart.reduce((sum, item) => sum + (item.qty * item.price), 0);
+      document.getElementById('cart-total').innerText = `$${total.toFixed(2)}`;
+      const count = document.getElementById('cart-product-count');
+      if (count) count.innerText = `${cart.length} prod.`;
+    }
+
+    function saveDraftsToStorage() {
+      localStorage.setItem('pos_drafts', JSON.stringify(drafts));
+      renderDraftCount();
+    }
+    function renderDraftCount() {
+      const el = document.getElementById('draft-count');
+      if (el) el.innerText = drafts.length;
+    }
+    function saveCurrentDraft() {
+      if (!cart.length) { alert('Agrega al menos un producto antes de guardar un borrador.'); return; }
+      const customer = document.getElementById('cart-customer-name').value.trim() || 'Cliente Frecuente';
+      const total = cart.reduce((sum, item) => sum + (Number(item.qty) * Number(item.price)), 0);
+      drafts.unshift({id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, customer,
+        items: cart.map(item => ({...item})), total, savedAt: new Date().toISOString()});
+      saveDraftsToStorage();
+      cart = [];
+      document.getElementById('cart-customer-name').value = '';
+      renderCart();
+      alert('Borrador guardado. No se registró como venta ni se envió a compra.');
+    }
+    function openDraftsModal() {
+      renderDraftsList();
+      const modal = document.getElementById('modal-drafts');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closeDraftsModal() {
+      const modal = document.getElementById('modal-drafts');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+    function renderDraftsList() {
+      const host = document.getElementById('drafts-list');
+      if (!host) return;
+      if (!drafts.length) { host.innerHTML = '<p class="text-center text-xs text-slate-400 py-5">No hay borradores guardados.</p>'; return; }
+      host.innerHTML = drafts.map(d => {
+        const count = Array.isArray(d.items) ? d.items.length : 0;
+        const total = Number(d.total) || 0;
+        const date = d.savedAt ? new Date(d.savedAt).toLocaleString('es-MX', {dateStyle:'short', timeStyle:'short'}) : '';
+        return `<div class="bg-slate-900 border border-slate-700 rounded-lg p-3 space-y-2">
+          <div class="flex justify-between gap-2"><div class="min-w-0"><p class="font-bold text-xs truncate">${escapeHtml(d.customer || 'Cliente Frecuente')}</p><p class="text-[10px] text-slate-400">${count} productos · ${escapeHtml(date)}</p></div><b class="text-emerald-400 text-xs whitespace-nowrap">$${total.toFixed(2)}</b></div>
+          <div class="flex gap-2"><button onclick="loadDraft('${String(d.id).replace(/'/g, '')}')" class="flex-1 bg-indigo-600 text-white rounded-lg py-2 text-xs font-bold">Abrir borrador</button><button onclick="deleteDraft('${String(d.id).replace(/'/g, '')}')" class="bg-rose-600 text-white rounded-lg px-3 py-2 text-xs">Eliminar</button></div>
+        </div>`;
+      }).join('');
+    }
+    function loadDraft(id) {
+      const draft = drafts.find(d => String(d.id) === String(id));
+      if (!draft) return;
+      if (cart.length && !confirm('El carrito actual tiene productos. ¿Reemplazarlo con este borrador?')) return;
+      cart = (draft.items || []).map(item => ({...item}));
+      document.getElementById('cart-customer-name').value = draft.customer === 'Cliente Frecuente' ? '' : (draft.customer || '');
+      drafts = drafts.filter(d => String(d.id) !== String(id));
+      saveDraftsToStorage(); renderCart(); closeDraftsModal(); switchTab('sales');
+    }
+    function deleteDraft(id) {
+      if (!confirm('¿Eliminar este borrador?')) return;
+      drafts = drafts.filter(d => String(d.id) !== String(id));
+      saveDraftsToStorage(); renderDraftsList();
     }  
   
     function openCheckoutModal() {  
@@ -721,7 +806,7 @@
       else alert('Esta APK no tiene habilitado el puente Bluetooth nativo.');  
     }  
     function backupData(){  
-      const data={version:2,createdAt:new Date().toISOString(),products:products,sales:sales,customers:customers,ticketConfig:ticketConfig};  
+      const data={version:3,createdAt:new Date().toISOString(),products:products,sales:sales,drafts:drafts,customers:customers,ticketConfig:ticketConfig};  
       if(window.Android && Android.backup) Android.backup(JSON.stringify(data));  
       else { const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='POS_backup.json'; a.click(); }  
     }  
@@ -731,9 +816,9 @@
     }  
     function restoreFromAndroid(raw){  
       try{ const data=JSON.parse(raw); if(!Array.isArray(data.products)||!Array.isArray(data.sales)) throw new Error('Copia inválida');  
-        products=data.products; sales=data.sales; customers=Array.isArray(data.customers)?data.customers:customers; ticketConfig=data.ticketConfig||ticketConfig;  
-        localStorage.setItem('pos_products',JSON.stringify(products)); localStorage.setItem('pos_sales',JSON.stringify(sales)); localStorage.setItem('pos_customers',JSON.stringify(customers)); localStorage.setItem('pos_ticket_config',JSON.stringify(ticketConfig));  
-        renderCategoriesBar(); renderProductsGrid(); renderCart(); renderInventory(); renderReports(); renderCustomers(); refreshCustomerSuggestions(); loadTicketConfigForm(); updateTicketPreview(); alert('Copia restaurada correctamente.');  
+        products=data.products; sales=data.sales; drafts=Array.isArray(data.drafts)?data.drafts:[]; customers=Array.isArray(data.customers)?data.customers:customers; ticketConfig=data.ticketConfig||ticketConfig;  
+        localStorage.setItem('pos_products',JSON.stringify(products)); localStorage.setItem('pos_sales',JSON.stringify(sales)); localStorage.setItem('pos_drafts',JSON.stringify(drafts)); localStorage.setItem('pos_customers',JSON.stringify(customers)); localStorage.setItem('pos_ticket_config',JSON.stringify(ticketConfig));  
+        renderCategoriesBar(); renderProductsGrid(); renderCart(); renderDraftCount(); renderInventory(); renderReports(); renderCustomers(); refreshCustomerSuggestions(); loadTicketConfigForm(); updateTicketPreview(); alert('Copia restaurada correctamente.');  
       }catch(e){alert('No se pudo restaurar la copia.');}  
     }  
     function onPrinterSelected(name){ const el=document.getElementById('printer-status'); if(el) el.textContent='🖨️ '+name; }  
